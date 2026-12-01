@@ -1,0 +1,37 @@
+# ===== 编译产物（可由源码重新生成）=====
+*.exe
+a.out
+/Experiment_3/bomb
+/Experiment_4/bufbomb
+
+# ===== Office 临时锁文件 =====
+~$*
+*.tmp
+
+# ===== LaTeX 编译中间文件 =====
+*.aux
+*.log
+*.toc
+*.out
+*.lof
+*.lot
+*.synctex.gz
+*.bbl
+*.blg
+*.acn
+*.acr
+*.alg
+*.glo
+*.gls
+*.ist
+*.fls
+*.fdb_latexmk
+*.xdv
+
+# ===== 工具/编辑器缓存 =====
+.codex_review/
+.DS_Store
+Thumbs.db
+
+# 非本课程文件：误放入的其他项目脚本（含SSH凭据处理），不纳入版本库
+probe_remote_size.py

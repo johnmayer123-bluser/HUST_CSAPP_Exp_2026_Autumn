@@ -1,0 +1,9 @@
+编译方法（需 TeX Live，XeLaTeX 引擎）：
+  xelatex report.tex
+  xelatex report.tex        （第二遍生成目录页码）
+产物：report.pdf
+
+说明：
+- 主文件 report.tex，文档类 Experimental_Report.cls（华中科技大学计算机学院实验报告模板）。
+- 已修正模板与新版 ctex 的兼容问题（.cls 第106行 heading 选项改为显式 fontset=windows）。
+- code/ 目录为各实验源代码，正文通过 \lstinputlisting 引用。

@@ -1,0 +1,477 @@
+\documentclass[supercite]{Experimental_Report}
+
+\title{计算机系统基础实验报告}
+\author{匿名}
+\school{计算机科学与技术学院}
+\classnum{班级已隐去}
+\stunum{U000000000}
+\instructor{赵进}
+\date{2026年11月30日}
+
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{booktabs}
+
+\definecolor{codekw}{RGB}{0,0,180}
+\definecolor{codecmt}{RGB}{0,128,0}
+\definecolor{codestr}{RGB}{163,21,21}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{gray!50},
+  backgroundcolor=\color{gray!8},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=6pt,
+  tabsize=4,
+  xleftmargin=1.8em,
+  framexleftmargin=1.8em,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecmt},
+  stringstyle=\color{codestr},
+}
+\lstdefinestyle{term}{numbers=none,keywordstyle={},commentstyle={},stringstyle={},backgroundcolor=\color{black!4}}
+
+
+\begin{document}
+
+\maketitle
+\clearpage
+\pagenumbering{Roman}
+\tableofcontents[level=2]
+\clearpage
+\pagenumbering{arabic}
+
+%============================================================
+\section{数据表示和等效运算}
+
+\subsection{实验目的与要求}
+\begin{enumerate}
+\renewcommand{\labelenumi}{\theenumi)}
+\item 熟练掌握程序开发平台（VS2019/VS2022）的基本用法，包括程序的编译、链接和调试；
+\item 熟悉数据的表示形式，熟悉地址的计算方法与地址的内存转换；
+\item 用常见的按位操作（移位、按位与/或/非/异或等）实现运算表达式的等效运算。
+\end{enumerate}
+
+\subsection{实验内容}
+\textbf{任务1：数据存放的压缩与解压。} 定义结构 student（含 name、age、score、remark 四个字段）及结构数组 beforecompress[N]、decompress[N]（N=5）。将数组所有信息紧凑压缩存放到字符数组 message，再解压回结构数组。要求第 0 个人姓名为自己的名字、分数为学号后两位；前 2 条记录用逐字节压缩函数 pack\_student\_bytebybyte，后 3 条用整体写入函数 pack\_student\_whole（short、float 整体写入，字符串用 strcpy）；解压用 restore\_student；并以十六进制输出 message 前 40 字节、按浮点编码规则拆解第 0 个学生的 score。
+
+\textbf{任务2：位运算程序。} 从逻辑门角度，只用受限位运算实现 absVal、negate、bitAnd、bitOr、bitXor、isTmax、bitCount、bitMask、addOK、byteSwap、bang、bitParity 等功能，并用标准实现自动对拍判断正确性。
+
+\subsection{实验记录及问题回答}
+\textbf{（1）任务1算法与结果。} 采用模块化设计：pack\_student\_bytebybyte 用 pos 记录已写字节数并作为下一填充位置，取 short/float 时用 unsigned char* 指针逐字节写入（注意 x86-64 小端序）；pack\_student\_whole 用 strcpy/memcpy 整体写入并做指针加减；restore\_student 按同样的字段顺序逐条还原。运行结果：
+
+\begin{lstlisting}[style=term]
+压缩前数据长度：1080 字节     压缩后数据长度：153 字节
+message 的前 40 个字节：
+57 61 6E 67 59 75 7A 65   00 13 00 00 00 A2 42 4A
+6F 68 6E 4D 61 79 65 72   27 73 20 66 61 6E 00 52
+6F 62 69 6E 00 14 00 00
+解压后 5 条记录与压缩前完全一致（姓名/年龄/成绩/备注）
+第0个学生 score=81.00  符号位:0  指数:10000101  尾数:1000100000000000000000
+\end{lstlisting}
+
+浮点数验证：$81.0 = 1.265625 \times 2^{6}$，故符号位 0，阶码 $= 6 + 127 = 133 = (10000101)_2$，尾数为 $0.265625$ 的二进制，与内存中观察到的 00 00 A2 42（小端，即 0x42A20000）完全一致。
+
+\textbf{结构数组存放规律：} 结构数组元素连续存放，相邻元素间隔为 sizeof(student)；成员间可能存在内存对齐填充；字符串逐字节存放并以 '\textbackslash{}0' 结束；short 占 2 字节、float 占 4 字节；x86-64 采用小端存放，低有效字节位于低地址；message 中只存有效字段、不保存对齐填充，因此实现了紧凑存储。
+
+\textbf{（2）任务2各函数思想。} absVal：判断最高位决定正负，正数直接返回，负数按“取反加一”的逆过程“加 $-1$ 后取反”得绝对值。negate：正数取反加一、负数加 $-1$ 后取反。bitAnd/bitOr/bitXor：借助上学期离散数学课程中学的 DeMorgan定律与分配律把命题式化为仅含要求的运算符，如 x\&y = \textasciitilde{}(\textasciitilde{}x\textbar{}\textasciitilde{}y)。isTmax：用 \textasciitilde{}0 右移/异或构造 0x7FFFFFFF 再与 x 异或判断。bitCount：逐位右移与 1 相与累加。bitMask：构造到 highbit 全 1 的数再右移左移清除低位。addOK：同号相加结果变号即溢出。byteSwap：用 0xff 掩码取出两字节、清零后移位交换。全部函数与标准实现对拍，输出一致，验证通过。源代码见附录 A。
+
+\subsection{体会}
+实验一让我对 x86-64 小端序存储方式有了实践认识，深刻理解了 C 语言“通过指针直接访问操作内存”的特性；位运算部分通过与集合论、命题逻辑建立联系，让我真正理解了按位运算与逻辑门的对应关系。
+
+%============================================================
+\section{汇编和 C 的混合编程及优化}
+
+\subsection{实验目的与要求}
+熟练掌握 C 和汇编语言的混合编程方法；熟悉常用机器指令的使用方法；掌握代码优化的基本方法，提高程序运行速度。
+
+\subsection{实验内容}
+\begin{enumerate}
+\renewcommand{\labelenumi}{\theenumi)}
+\item 用 C 编写学生成绩管理程序（计算平均成绩、按平均成绩降序排序、显示成绩），对两个函数计时并对比 Debug 与 Release(-O2) 版本的效率与反汇编差异；
+\item 用汇编语言编写“计算平均成绩”替换 C 版本并测速；
+\item 对汇编版“计算平均成绩”进行优化（寄存器绑定、循环展开、SIMD 等）并分析提速原因；
+\item 对排序函数进行算法优化（选择排序改快速排序）并分析提速原因。
+\end{enumerate}
+
+\subsection{实验记录及问题回答}
+\textbf{（1）任务1：Debug 版 vs Release(-O2) 版。} 结构 student 含 name、sid、8 门课分数 scores[8] 与平均分 average；cal\_ave 对 8 门课求和除以 8，排序用选择排序按平均分降序。由于 N=5 规模很小，整体计时差异不明显（无优化 85ms、-O2 86ms）。对比反汇编可见：无优化版循环变量 i、累加器 ave 都在栈上反复读写，每次循环都有访存；-O2 版把它们绑定到寄存器、循环体内不再访问内存，并进行了循环展开与指令调度，这是提速的根本原因。
+
+\textbf{（2）任务2：汇编版“计算平均成绩”。} 按 64 位 Windows 调用约定（第一个参数在 \%rcx）用汇编重写：eax 清零作累加器，edx=8 作倒计数，movzwl 逐个读入 short 分数累加，sarl \$3 实现除以 8。核心汇编如下：
+
+\lstinputlisting[language={[x86masm]Assembler}]{code/exp2_cal_ave.s}
+
+运行 5 次计时（ms）：95 88 91 75 74，与 C 版相当，说明小规模下手写汇编无明显优势，瓶颈在循环与访存结构。
+
+\textbf{（3）任务3：汇编版优化。} 为放大差异，将规模扩大到 $N=10^7$（int 数组）。普通逐元素累加版约 5ms；优化版用 SSE 指令 paddd 一次并行累加 4 个 int（128 位 xmm 寄存器），循环次数降为 N/4，最后水平归约求和，约 2ms。优化版核心汇编：
+
+\lstinputlisting[language={[x86masm]Assembler}]{code/exp2_cal_ave_opt.s}
+
+提速原因：1.寄存器与变量绑定，累加全在 xmm0 中进行，消除循环体内访存；2.数据级并行（SIMD），一条 paddd 完成 4 个加法，循环开销降到 1/4；③ 指针一次前进 16 字节，分支判断次数同比下降。
+
+\textbf{（4）任务4：排序算法优化。} 原始为选择排序 $O(n^2)$，优化版改快速排序 $O(n\log n)$。在 $N=10^5$ 随机数据上对比：
+
+\begin{lstlisting}[style=term]
+the raw edition of sort function costs 5518.000000 ms
+the optimized edition of sort function costs 7.000000 ms
+\end{lstlisting}
+
+提速较大，主因是算法复杂度从 $O(n^2)$ 降到 $O(n\log n)$：选择排序每趟扫描剩余全部元素（比较次数约 $n^2/2$），快速排序通过基准划分使每层只需线性扫描、递归深度约 $\log n$，总比较次数大幅下降。两种排序核心代码：
+
+\lstinputlisting[language=C]{code/exp2_sort_raw.c}
+\lstinputlisting[language=C]{code/exp2_sort_opt.c}
+
+\subsection{体会}
+本实验让我理解了 C 与汇编混合编程的接口（调用约定、参数传递寄存器）以及编译器优化的本质。但更重要的体会是：算法层面的优化（选择排序$\to$快速排序）带来的数量级提升，远大于指令层面的常数级优化——优化应优先从算法和数据结构入手。
+
+%============================================================
+\section{机器级语言理解——二进制炸弹拆除}
+
+\subsection{实验目的与要求}
+通过逆向分析“二进制炸弹”的构成和运行逻辑，加深对程序机器级表示的理解，增强反汇编、跟踪、分析、调试能力。实验环境：WSL2 Ubuntu 24.04，gcc 13.3.0，gdb 15.1，binutils 2.42。任务书要求做前 3 关，第 4/5/6 关为选做；本报告完成全部 6 关（4/5/6 关为选做）。
+
+\subsection{实验内容与生成方法}
+提供 bomb.c、support.c、phases.o、support.h。学号 U000000000 末位为 1，用如下命令生成，并以学号作为第一行输入：
+
+\begin{lstlisting}[style=term]
+$ gcc -g -o bomb -D U1 bomb.c support.c phases.o
+$ ./bomb sol3.txt
+\end{lstlisting}
+
+\subsection{实验记录及问题回答}
+
+拆弹的总体方法是：用 objdump -d 对 bomb（及 phases.o）反汇编，定位每一关的判定指令——它通常是一条 cmp/test 后紧跟 je/jne，条件不满足就 call explode\_bomb。只要从判定条件反推输入即可。下面逐关给出关键反汇编与推理过程。
+
+\textbf{第 1 关　字符串比较（phase\_1）。} 反汇编核心片段：
+
+\begin{lstlisting}[style=term]
+movzbl 0x..(%rip),%eax    # 取 studentid[9]，即学号末位字符 '1'
+sub    $0x30,%eax         # '1'-'0' = 1，记为 x
+...                       # rax=x*5; *4; +x; *2  =>  偏移 = x*50
+lea    0x2638(%rip),%rdx  # special 数组基址
+add    %rax,%rdx          # rdx = special + x*50
+mov    -0x18(%rbp),%rsi   # rsi = 输入串
+call   strings_not_equal  # 比较 输入 与 special[x]
+test   %eax,%eax ;  je <pass> ;  call explode_bomb
+\end{lstlisting}
+
+\textbf{推理：} 判定是 strings\_not\_equal(输入, special$+$x$\times$50)，其中 x 由学号末位算出（末位 '1' 得 $x=1$）。用 objdump 查看 .data 段 special 的内容，每条占 50 字节：第 0 条是 ``Welcome to defuse the bombs''，第 1 条（偏移 50）即为目标。因此答案就是 special 的第 1 条串。\textbf{答案：Computer System Foundation}。
+
+\textbf{第 2 关　循环（phase\_2）。} 反汇编要点：
+
+\begin{lstlisting}[style=term]
+call   read_six_numbers           # 读入 6 个整数到栈数组 numbers[]
+mov    -0x20(%rbp),%eax ; test %eax,%eax ; js explode   # numbers[0] >= 0
+movzbl studentid[9],%edx ; sub $0x30 ; cmp %edx,numbers[0] ; jne explode  # ==1
+movzbl studentid[8],%edx ; sub $0x30 ; cmp %edx,numbers[1] ; jne explode  # ==8
+# 循环 i = 2..5:
+mov numbers[i-1],%ecx ; mov numbers[i-2],%eax ; add ; cmp numbers[i] ; jne explode
+\end{lstlisting}
+
+\textbf{推理：} 前两个数被钉死为学号对应位：numbers[0]$=$studentid[9]$-$'0'$=1$，numbers[1]$=$studentid[8]$-$'0'$=8$；之后每个数要求等于前两个数之和（斐波那契式递推）。由 $1,8$ 递推得 $9,17,26,43$。\textbf{答案：1 8 9 17 26 43}。
+
+\textbf{第 3 关　条件分支（phase\_3）。} 反汇编要点：
+
+\begin{lstlisting}[style=term]
+call   sscanf              # 以 "%d %d" 读入两数 a,b ; 要求匹配 >= 2 个
+movzbl studentid[7],%eax ; lea -0x30(%rax),%edx   # edx = studentid[7]-'0' = 0
+cmp    %edx,a ; jne explode        # 第一个数 a 必须 == 0
+cmp    $0x9,a ; ja explode         # a <= 9，否则越界
+jmp    *jmptable(,%rax,8)          # switch(a)：经跳转表散转
+case0: movl $0x7ea,-0x10(%rbp)     # a==0 分支：期望值 = 0x7ea = 2026
+cmp    -0x14(%rbp),0x7ea ; je <pass>   # 第二个数 b 必须 == 2026
+\end{lstlisting}
+
+\textbf{推理：} 这里 switch 由编译器实现为跳转表（jmp *jmptable）。选择子 a 被要求等于 studentid[7]$-$'0'$=$'0'$-$'0'$=0$，故进入 case 0，期望值被置为 $0x7ea=2026$，最后要求第二个数等于它。\textbf{答案：0 2026}。
+
+\textbf{第 4 关（选做）　递归调用与栈（phase\_4）。} phase\_4 以 "\%d \%d" 读入两数，要求恰好匹配 2 个，第一个数 $x$ 满足 $0\le x\le 14$，第二个数必须等于 7，且 func4$(x,0,14)$ 的返回值必须等于 7。关键在读懂递归函数 func4：
+
+\begin{lstlisting}[style=term]
+func4(target, lo, hi):
+  eax = hi - lo ; mid = lo + (hi-lo)/2        # 取中点
+  if (mid == target)  return 0
+  if (mid >  target)  return 2*func4(target, lo,   mid-1)      # 向左
+  if (mid <  target)  return 2*func4(target, mid+1, hi) + 1    # 向右，末位补 1
+\end{lstlisting}
+
+\textbf{推理：} func4 是在区间 $[lo,hi]$ 上对 target 做二分查找，并把查找路径编码成整数：命中返回 0、向左时结果左移补 0、向右时左移补 1。phase\_4 固定调用 func4$(x,0,14)$ 并要求返回 $7=(111)_2$，即需要连续三次“向右”再命中。据此反推 $x$：
+
+\begin{center}
+\begin{tabular}{cccccl}
+\toprule
+调用 & lo & hi & mid & 与 $x$ 比较 & 动作/返回 \\
+\midrule
+func4$(x,0,14)$  & 0  & 14 & 7  & $x>7$  & 右 $\Rightarrow 2r+1$ \\
+func4$(x,8,14)$  & 8  & 14 & 11 & $x>11$ & 右 $\Rightarrow 2r+1$ \\
+func4$(x,12,14)$ & 12 & 14 & 13 & $x>13$ & 右 $\Rightarrow 2r+1$ \\
+func4$(x,14,14)$ & 14 & 14 & 14 & $x=14$ & 命中 $\Rightarrow 0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+回代得 $0\to 1\to 3\to 7$，恰为所需，故 $x=14$（且满足 $0\le x\le 14$），第二个数固定为 7。\textbf{答案：14 7}。
+
+\textbf{第 5 关（选做）　指针与数组访问（phase\_5）。} 反汇编要点：
+
+\begin{lstlisting}[style=term]
+call string_length ; cmp $0x6         # 输入串长度必须 == 6
+# 循环 i = 0..5:
+movzbl (input+i),%eax ; and $0xf,%eax         # idx = input[i] & 0xf  （取低 4 位）
+lea table(%rip),%rdx ; movzbl (%rax,%rdx),%edx ; mov %dl,out[i]  # out[i]=table[idx]
+call strings_not_equal(out, "bruins")          # out 必须等于 "bruins"
+\end{lstlisting}
+
+\textbf{推理：} 程序把输入每个字符的低 4 位当下标去查内置表 table$=$``maduiersnfotvbyl''（下标 $0\sim15$），结果必须拼成只读数据里的目标串 ``bruins''。于是反查每个目标字符在表中的下标，再取任意一个低 4 位等于该下标的可打印字符：
+
+\begin{center}
+\begin{tabular}{ccccccc}
+\toprule
+目标字符 & b & r & u & i & n & s \\
+表中下标 & 13 & 6 & 3 & 4 & 8 & 7 \\
+可取字符（低4位=下标） & m & f & c & d & h & g \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+（如 m 的 ASCII 为 0x6d，低 4 位为 0xd$=$13，查表得 'b'，依此类推。）解不唯一。\textbf{答案：mfcdhg}。
+
+\textbf{第 6 关（选做）　链表、结构与指针（phase\_6）。} phase\_6 读入 6 个整数，先校验它们是 $1\sim6$ 的一个排列（每个数在 $1\sim6$ 且互不相同），再按输入的序号在链表 node1$\to\cdots\to$node6 中逐个选取结点、重排成新链表，最后要求新链表各结点的 value 字段严格降序。结点结构为 \{int value; int id; node* next\}，value 在 .data/.data.rel.local 中给出，用 objdump 读取：
+
+\begin{lstlisting}[style=term]
+$ objdump -s -j .data.rel.local phases.o   # 解读每个结点前 4 字节 value
+node1=0x119=281   node2=0x38b=907   node3=0x142=322
+node4=0x79 =121   node5=0x338=824   node6=0x210=528
+# 最后的循环: cmp 当前结点 value 与 下一结点 value ; jge <ok> ; 否则 explode（要求降序）
+\end{lstlisting}
+
+\textbf{推理：} 输入值 $k$ 选出链表中第 $k$ 个结点，要求所选序列的 value 严格降序。把 6 个 value 从大到小排列：$907(\text{node2})>824(\text{node5})>528(\text{node6})>322(\text{node3})>281(\text{node1})>121(\text{node4})$，对应的结点位置序号即为答案。\textbf{答案：2 5 6 3 1 4}。
+
+\textbf{完整拆弹运行记录。} 将 7 行（学号 $+$ 6 关答案）写入 sol3.txt，六关全部通过、程序正常退出：
+
+\begin{lstlisting}[style=term]
+$ ./bomb sol3.txt
+welcome  U000000000
+Phase 1 passed!   Phase 2 passed!   Phase 3 passed!
+Congratulations! You've finished the experiment. No need to crack the later levels.
+Phase 4 passed!   Phase 5 passed!   Phase 6 passed!
+Congratulations! You have passed all the tests!
+\end{lstlisting}
+
+\subsection{体会}
+本实验首先让我掌握了在Linux下GCC的基本指令，如breakpoint、objdump等，熟悉了对此工具的使用。
+本实验把机器级表示知识用到实处：phase\_1 对应全局数组寻址与串比较，phase\_2 是带循环的递推判断，phase\_3 揭示 switch 用跳转表实现，phase\_4 展示递归与栈帧及把二分路径编码成整数，phase\_5 体现指针/数组/查表，phase\_6 涉及链表结点与结构体字段偏移。通过 objdump 静态反汇编结合数据节解读，不运行即可推断答案，再用实际运行验证，深刻体会到“读懂汇编即可还原高级语义”的逆向方法。
+
+%============================================================
+\section{机器级语言理解——缓冲区溢出攻击}
+
+\subsection{实验目的与要求}
+通过分析“缓冲区炸弹”bufbomb 的构成和运行逻辑，加深对程序机器级表示、函数调用规则、栈帧结构的理解，掌握反汇编与调试方法，深入理解缓冲区溢出攻击的原理、方法与防范。学号末位 1，编译宏 -DU1，cookie 取学号后 9 位 $=000000000=$0xXXXXXXX。编译命令：
+
+\begin{lstlisting}[style=term]
+gcc -g -fno-stack-protector -no-pie -fcf-protection=none -Wl,-z,execstack \
+    -DU1 verinfo.c bufbomb.c buf.c -o bufbomb
+\end{lstlisting}
+
+\subsection{实验内容}
+getbuf 经 Gets$\to$memcpy 把攻击串拷入栈上 buf（无长度检查），可越界覆盖保存的 rbp、返回地址等以改变控制流。任务书要求 smoke、fizz 两关，bang、boom 为选做；本报告完成全部 4 关（bang、boom 为选做）。由 objdump 静态分析（-no-pie 地址固定）：smoke=0x40143c，fizz=0x401459，bang=0x4014ad，cookie@0x4040e8，global\_value@0x4040ec，getbuf=0x401b8b，test=0x40150c。getbuf 栈帧中 buf 位于 rbp-0x40，故 buf 到保存 rbp 为 64 字节、到返回地址为 72 字节；攻击串长 80 字节。
+
+\subsection{实验记录及问题回答}
+
+\textbf{栈帧分析（攻击的基础）。} 一切攻击都建立在读懂 getbuf 的栈帧之上。其反汇编要点如下：
+
+\begin{lstlisting}[style=term]
+getbuf:
+  push   %rbp
+  mov    %rsp,%rbp
+  sub    $0x50,%rsp          # 分配 80 字节栈帧
+  ...
+  lea    -0x40(%rbp),%rax    # &buf = %rbp - 0x40
+  mov    %rax,%rdi
+  call   Gets                # 把攻击串无长度检查地拷入 buf
+  mov    $0x1,%eax
+  leave                      # = mov %rbp,%rsp ; pop %rbp   （从栈恢复 rbp）
+  ret                        # pop 返回地址 -> %rip          （从栈取返回地址）
+\end{lstlisting}
+
+由 \&buf $=$ \%rbp$-$0x40 可知：buf 起点到“保存的 \%rbp”（位于 [\%rbp]）为 $0x40=64$ 字节，返回地址在 [\%rbp$+$8]，故 buf 起点到返回地址为 72 字节。攻击串长 80 字节，恰好能从 buf 一直覆盖到返回地址之后。关键在于 leave/ret 只是机械地从栈上恢复 \%rbp 和返回地址，而这两处正好落在我们可写的缓冲区里——这就是溢出可以劫持控制流的根源。栈帧布局与各关的覆盖位置如图~\ref{fig:stackframe} 所示。
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small]
+  \draw[fill=red!8]    (0,4.0) rectangle (6,4.9) node[pos=.5] {返回地址（8 字节）};
+  \draw[fill=orange!8] (0,3.1) rectangle (6,4.0) node[pos=.5] {保存的 \%rbp（8 字节）};
+  \draw[fill=blue!6]   (0,0.0) rectangle (6,3.1) node[pos=.5] {buf 缓冲区 $+$ temp（64 字节）};
+  \node[anchor=west] at (6.25,4.45) {偏移 72 $\sim$ 79　(\%rbp$+$8)};
+  \node[anchor=west] at (6.25,3.55) {偏移 64 $\sim$ 71　(\%rbp)};
+  \node[anchor=west] at (6.25,0.35) {偏移 0　(\&buf$=$\%rbp$-$0x40)};
+  \node[anchor=east,align=right] at (-0.25,4.45) {4 关都改写\\ 此处 $\to$ 新控制流};
+  \node[anchor=east,align=right] at (-0.25,3.55) {fizz 伪造此处\\ ($=$0x4040ec)};
+  \node[anchor=east,align=right] at (-0.25,1.4)  {bang/boom\\ 在此注入机器码};
+  \node at (3,5.25) {\footnotesize 高地址 $\uparrow$};
+  \node at (3,-0.4) {\footnotesize 低地址 $\downarrow$};
+\end{tikzpicture}
+\caption{getbuf 栈帧布局与各关攻击串的覆盖位置}
+\label{fig:stackframe}
+\end{figure}
+
+\textbf{（1）第 1 关 smoke。} 目标是让 getbuf 返回时跳到 smoke。由上面分析，只需把攻击串第 72$\sim$79 字节（返回地址槽）改成 smoke 入口 0x40143c（小端）即可；smoke 不接收参数、内部调用 exit，因此不必设置任何寄存器，也不必知道 buf 运行时地址，不受 ASLR 影响。注意第 64$\sim$71 字节（保存的 rbp 槽）必须预留，否则 leave 的 pop \%rbp 会把返回地址“吃掉”。运行结果：
+
+\begin{lstlisting}[style=term]
+$ ./bufbomb U000000000 smoke_hex.txt 0
+cookie : 0xXXXXXXX
+Smoke!: You called smoke()
+\end{lstlisting}
+
+\textbf{（2）第 2 关 fizz。} fizz 带一个参数 val，要求 val$==$cookie。64 位下第一个 int 参数由 \%edi 传递，而攻击串只能写内存、改不了寄存器，所以“设好 edi 再跳 fizz 开头”行不通。观察 fizz 反汇编：
+
+\begin{lstlisting}[style=term]
+0x401459 fizz:  push %rbp ; mov %rsp,%rbp ; sub $0x10,%rsp
+0x401461        mov  %edi,-0x4(%rbp)     # 把参数 val 存到 rbp-4
+0x401464        mov  cookie(%rip),%eax   # 读全局 cookie
+0x40146a        cmp  %eax,-0x4(%rbp)     # if (val == cookie)
+0x40146d        jne  <Misfire>
+\end{lstlisting}
+
+\textbf{推理：} 判断时 val 不是直接用 edi，而是从内存 $-$0x4(\%rbp) 取。于是可以跳过取参数这一步，直接跳到读 cookie 的指令 0x401464，并让 \%rbp$-$4 指向 cookie 本身。为什么偏偏选 0x401464？因为：跳 fizz 开头 0x401459，prologue 的 mov \%rsp,\%rbp 会冲掉我们伪造的 rbp；跳 0x401461 会把垃圾 edi 写进 rbp$-$4、破坏 cookie；跳 0x40146a 时 eax 还没装 cookie，比较必失败。只有 0x401464 两者兼顾。再令伪造的 rbp $=$ \&cookie$+$4 $=$ 0x4040ec，则 rbp$-$4 正好是 cookie 变量。于是攻击串第 64$\sim$71 字节填 0x4040ec、第 72$\sim$79 字节填 0x401464。运行结果：
+
+\begin{lstlisting}[style=term]
+$ ./bufbomb U000000000 fizz_hex.txt 1
+Fizz!: You called fizz(0xXXXXXXX)
+\end{lstlisting}
+
+\textbf{（3）第 3 关（选做）bang。} 目标是让 bang 打印 ``Bang!''。bang 判断全局变量 global\_value$==$cookie，而 global\_value 不在栈上、无法用攻击串直接改，必须注入一段机器码：把 cookie 写入 global\_value，再跳到 bang。做法是把 shellcode 放在 buf 开头，并把返回地址改为 buf 的运行时首地址，使 ret 跳进 buf 执行注入代码。由于要跳进栈上缓冲区执行，需知道 buf 运行时地址（受 ASLR 影响），按操作说明在 gdb 下运行（gdb 默认关闭 ASLR）获取，在 Gets 执行前断下读出：
+
+\begin{lstlisting}[style=term]
+(gdb) break *0x401bd7                         # getbuf 中 call Gets 之前
+(gdb) run U000000000 bang_hex.txt 2
+buf_addr  = 0x7fffffffe180     # 返回地址应填此值
+saved_rbp = 0x7fffffffe200     ret_addr = 0x4015c0
+\end{lstlisting}
+
+注入代码 bang.s（只用固定地址，与栈无关，故机器码位置无关）：
+
+\lstinputlisting[language={[x86masm]Assembler}]{code/exp4_bang.s}
+
+汇编得机器码 b8 xx xx xx xx bb ec 40 40 00 89 03 ba ad 14 40 00 ff e2（19 字节）。构造 80 字节攻击串（开头放 shellcode，第 72$\sim$79 字节填 buf 地址）并运行：
+
+\begin{lstlisting}[style=term]
+b8 xx xx xx xx bb ec 40 40 00 89 03 ba ad 14 40
+00 ff e2 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 80 e1 ff ff ff 7f 00 00
+
+$ gdb -q -batch -ex 'run U000000000 bang_hex.txt 2' bufbomb
+Bang!: You set global_value to 0xXXXXXXX
+\end{lstlisting}
+
+\textbf{（4）第 4 关（选做）boom。} boom 更进一步：要让 getbuf “返回”cookie 并\emph{无感}地回到 test 继续正常执行，打印 ``Boom!''。注入代码需完成三件事：① 把返回值 \%eax 设为 cookie；② 把 \%rbp 恢复为 test 原来的保存值 0x7fffffffe200（否则 test 的 leave/ret 与对局部变量的访问会错乱）；③ 跳回 test 中 call getbuf 的下一条指令 0x4015c0。这三步分别对应下面 boom.s：
+
+\lstinputlisting[language={[x86masm]Assembler}]{code/exp4_boom.s}
+
+构造 80 字节攻击串（开头 shellcode，第 72$\sim$79 字节填 buf 地址）并运行。getbuf“返回”cookie 后正常回到 test、再正常返回 main 打印 bye bye，说明栈帧被完整恢复，是一次“无感”攻击：
+
+\begin{lstlisting}[style=term]
+$ gdb -q -batch -ex 'run U000000000 boom_hex.txt 3' bufbomb
+Boom!: getbuf returned 0xXXXXXXX
+bye bye , U000000000
+\end{lstlisting}
+
+\subsection{体会}
+四关由易到难展示了缓冲区溢出的层层深入：smoke 只改返回地址；fizz 还要让校验成立，需理解 64 位传参与伪造 rbp；bang、boom 则需真正注入并执行机器码——bang 修改全局变量后跳转，boom 更要求“无感”恢复栈帧让主程序继续运行。通过编写 bang.s/boom.s、用 objdump 取机器码、用 gdb 测栈地址，我深刻理解了 leave/ret 的本质与返回地址、保存 rbp 在栈上的位置，以及可执行栈、ASLR 的作用。从防护角度看，栈保护、地址随机化（ASLR）都能显著提高此类攻击难度。
+
+%============================================================
+\section{ELF 文件与程序链接}
+
+\subsection{实验目的与要求}
+通过对 main.c、sub.c 编译，阅读分析生成的汇编、可重定位目标文件、可执行目标文件，加深对编译过程、目标文件主要节与链接理论的理解：区分 .c/.s/.o 与可执行 ELF 的差异；掌握 .text/.data/.bss/.rodata/.symtab/.rela.text/.strtab 等节；理解符号、符号表、重定位、静态/动态链接与 PIC。按要求把 main.c 学号改为 U000000000、姓名拼音改为 studente，以 -DU1 编译。
+
+\subsection{实验内容与记录}
+
+\textbf{任务1：C $\to$ 汇编。} 用 gcc -S -fverbose-asm -DU1 main.c -o main.s，观察全局变量表示：
+
+\begin{lstlisting}[style=term]
+init_gv1:   .data / .long 10          # 已初始化非0 -> .data
+uninit_gv2: .bss  / .zero 4           # 未初始化   -> .bss
+init_gstr1: .data / .string "U000000000"
+init_gp1:  .section .data.rel.local / .quad init_gv1   # 指向本文件符号,需重定位
+init_gfp1: .section .data.rel        / .quad fadd      # 指向外部函数,需重定位
+\end{lstlisting}
+规律：显式初始化为非 0 的全局变量进 .data（保存初值），未初始化或初值为 0 的进 .bss（只记大小、加载时清零），初值为“本文件符号地址”的指针进 .data.rel.local、初值为“外部符号地址”的进 .data.rel（需链接时重定位）。全局变量用符号（RIP 相对）访问，局部变量用 -n(\%rbp) 相对栈帧访问，这是二者在汇编中的根本差异。
+
+\textbf{任务2：可重定位目标文件 main.o。} 节头表（readelf -S）、符号表、重定位节节选：
+
+\begin{lstlisting}[style=term]
+[Nr] Name            Type       Flg      # .text(AX) .rela.text(I)
+[ 3] .data           PROGBITS   WA       # [4] .bss NOBITS 不占文件空间
+[ 9] .rodata         PROGBITS   A        # [24].symtab [25].strtab
+
+readelf -x .data:  0a..(=10) "U000000000"  0b 0c 0d(=11,12,13)  06(=gv)
+在 .data 的符号: init_gv1@0 init_gstr1@8 init_garr1@0x18 gv@0x24 (value=节内偏移)
+在 .bss 的符号 : uninit_gv2/uninit_gstr2/uninit_garr2/uninit_gp2/uninit_gfp2
+
+.rela.text:  R_X86_64_PC32  init_gstr1-4      R_X86_64_PLT32 printf-4
+             R_X86_64_PLT32 check_gcc_condition-4   R_X86_64_PC32 init_gv1-8
+.rela.data.rel.local: R_X86_64_64 init_gv1 / uninit_gv2  (指针初值重定位)
+.rela.data.rel:       R_X86_64_64 fadd                   (函数指针初值重定位)
+\end{lstlisting}
+在 objdump -dr 中，call/lea 处地址字段为 0 且紧跟一条重定位记录，说明地址在 .o 中尚未确定、留待链接填充。一个全局变量定义会在 .o 多处生成信息：在 .data/.bss 产生数据或占位、在 .symtab 产生符号、在 .strtab 保存符号名、若被取地址作初值还在 .rela.* 产生重定位。.rodata 保存只读常量（如各 printf 格式串），printf 调用用 lea 格式串首地址（RIP 相对）定位。
+
+\textbf{任务3：可执行文件 main\_sub 与 sub\_main。} 两种链接顺序 gcc -DU1 main.c sub.c -o main\_sub 与 gcc -DU1 sub.c main.c -o sub\_main，比较符号排列：
+
+\begin{lstlisting}[style=term]
+main_sub (main.c 在前): 函数 fcount fsub main fadd check_gcc; 全局 init_gv1@4010 ...
+sub_main (sub.c  在前): 函数 fadd check_gcc fcount fsub main; 全局 extern_int@4010 ...
+\end{lstlisting}
+可见链接器按目标文件在命令行出现的顺序排布各模块的 .text 与 .data，故符号最终地址取决于链接顺序。对比可重定位文件（符号 value 为节内偏移、均从 0 起）与可执行文件（符号已获最终虚拟地址，如 main@0x12c0）：可重定位的 main 中 lea 0x0(\%rip),\%rax 后跟重定位 init\_gstr1-0x4（待填），可执行中则是 lea 0x2d45(\%rip),\%rax \# 4018 <init\_gstr1>（已填真实偏移）。概念：符号定义（分配地址）、符号绑定（可见性 GLOBAL/LOCAL）、符号引用（使用他处定义的符号）、重定位（把占位地址改写为最终地址）。生成可执行程序：预处理$\to$编译$\to$汇编$\to$链接（符号解析+重定位，合并同类节并定址）$\to$可执行文件。
+
+\textbf{任务4：静态 vs 动态链接。} gcc -DU1 -static ... 与动态版对比：
+
+\begin{lstlisting}[style=term]
+main_sub (动态): 20240 字节   ldd: libc.so.6 => ...   运行时加载共享库
+main_static(静态):789528 字节  ldd: not a dynamic executable  库代码已并入可执行
+\end{lstlisting}
+静态链接把库目标代码在链接时直接复制进可执行文件，体积大但独立运行；动态链接只保留对共享库符号的引用，运行时由 ld-linux 加载 libc.so 完成符号解析，体积小、多进程可共享同一份库内存、便于升级。
+
+\textbf{任务5：printf 的动态定位。} 动态链接通过 PLT+GOT 实现延迟绑定。call printf@plt 跳到 PLT 桩，桩再间接跳转到 GOT 中的地址；首次调用由动态链接器查出真实地址回填 GOT，之后直接命中：
+
+\begin{lstlisting}[style=term]
+.rela.plt:  R_X86_64_JUMP_SLOT  printf@GLIBC_2.2.5
+<printf@plt>:  endbr64 ;  jmp *0x2efe(%rip)   # 3fc8 <printf@GLIBC_2.2.5> 经 GOT
+\end{lstlisting}
+该机制使库代码位置无关（PIC）：无论库加载到哪，调用方都通过 GOT 间接访问，只需加载时回填 GOT 而无需修改大量调用点，从而让只读的库代码段能被多进程共享。
+
+\subsection{体会}
+本实验把“从源码到可执行文件”的链路完整走了一遍：看到了已初始化全局进 .data、未初始化进 .bss、常量进 .rodata 的分节规律，理解了“地址留空+重定位表”的机制，以及链接器如何按模块顺序排布符号并重定位；通过 main\_sub 与 sub\_main 直观认识到符号地址由链接顺序决定；通过静态/动态链接与 PLT/GOT 对比，理解了动态库共享、延迟绑定与地址无关代码的意义。
+
+%============================================================
+\setcounter{secnumdepth}{0}
+\appendix
+
+\section{附录 A　实验一源程序}
+\subsection*{TASK\_1.c（数据压缩与解压）}
+\lstinputlisting[language=C]{code/exp1_task1.c}
+\subsection*{TASK\_2.cpp（位运算）}
+\lstinputlisting[language=C++]{code/exp1_task2.cpp}
+
+\section{附录 B　实验四注入代码}
+\subsection*{bang.s}
+\lstinputlisting[language={[x86masm]Assembler}]{code/exp4_bang.s}
+\subsection*{boom.s}
+\lstinputlisting[language={[x86masm]Assembler}]{code/exp4_boom.s}
+
+\section{附录 C　实验五源程序}
+\subsection*{main.c}
+\lstinputlisting[language=C]{code/exp5_main.c}
+\subsection*{sub.c}
+\lstinputlisting[language=C]{code/exp5_sub.c}
+
+\end{document}
